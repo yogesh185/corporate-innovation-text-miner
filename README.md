@@ -12,7 +12,8 @@ It implements both methodologies from your reference papers:
 
 | File / Folder | Purpose |
 |---|---|
-| `app.py` | Local Streamlit web dashboard (`http://localhost:8501`) with live progress, interactive tables, PFI charts, cross-$K$ correlations, and CSV/Excel downloads. |
+| `server.py` | FastAPI backend (`http://127.0.0.1:8000`) supporting multi-PDF/ZIP upload, local folder scanning, live progress, and direct CSV/Excel/ZIP exports. |
+| `static/index.html` & `static/app.js` | Multi-page animated ECharts dashboard (Upload & Configure, Research Dashboard, Research Guide) with Light/Dark mode and blocking loading modal. |
 | `run_cli.py` | Command-line batch runner for large datasets (~75,000 PDFs) on a laptop or lab server. |
 | `src/extract.py` | Fast `pymupdf` PDF text extraction with multiprocessing, optional Tesseract OCR fallback for scanned reports, and incremental checkpoint/resume (`cache/`). |
 | `src/preprocess.py` | Lowercasing, number/stopword removal, Porter stemming, concerned-company name masking, and vocabulary pruning (top 100k words, excluding $>90\%$ or $<4$ docs). |
@@ -35,7 +36,7 @@ It implements both methodologies from your reference papers:
    ```powershell
    python setup.py --launch
    ```
-   *(This creates `.venv`, installs all packages from `requirements.txt`, and opens the web app in her browser at `http://localhost:8501`. On Windows, she can also just double-click `setup_env.bat` once, and then double-click `run_app.bat` anytime after that.)*
+   *(This creates `.venv`, installs all packages from `requirements.txt`, and opens the web dashboard in her browser at `http://127.0.0.1:8000`. On Windows, she can also just double-click `setup_env.bat` once, and then double-click `run_app.bat` anytime after that.)*
 
 ---
 
@@ -48,7 +49,7 @@ It implements both methodologies from your reference papers:
    - **Reference Textbook**: Upload or point to her `.txt` or `.pdf` copy of *Managing Innovation* (Tidd et al., 2005).
    - **Financial / R&D Data**: Upload or point to her CMIE Prowess / Capitaline / Refinitiv CSV or Excel file (`CIN`, `Company_Name`, `Year`, `R&D_Expenses`, `Total_Sales`, `Industry`).
    - Choose topic counts ($K$) for **Unsupervised LDA** and optionally enable **Supervised LDA (sLDA)**.
-3. Click **Run Pipeline**, inspect the tables/charts, and download `innovation_panel_output.csv` or `innovation_panel_output.xlsx`.
+3. Click **Start Analysis**, wait for the circular progress modal to complete, inspect the interactive charts, and download `innovation_panel_output.csv`, `innovation_panel_output.xlsx`, `document_topic_distribution.csv`, `topic_word_distribution.csv`, or `all_outputs_bundle.zip`.
 
 ### Option B: Command Line (Recommended for 75,000 PDFs Overnight)
 ```powershell

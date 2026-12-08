@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corporate Innovation Text Miner — LDA & sLDA Research Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: "class" };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.35); }
+      50% { box-shadow: 0 0 36px 8px rgba(34, 211, 238, 0.25); }
+    }
+    .animate-in { animation: fadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .pulse-ring { animation: pulseRing 2.2s ease-in-out infinite; }
+    .glass {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08);
+    }
+    html.dark .glass {
+      background: rgba(15, 23, 42, 0.76);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 12px 32px -12px rgba(2, 6, 23, 0.6);
+    }
+    .drop-active {
+      border-color: #6366f1 !important;
+      background: rgba(99, 102, 241, 0.12) !important;
+      transform: scale(1.01);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased transition-colors duration-300 selection:bg-indigo-500/30">
+  <!-- Ambient gradient glow -->
+  <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full bg-indigo-500/10 dark:bg-indigo-600/15 blur-3xl"></div>
+    <div class="absolute top-1/3 -right-40 w-[480px] h-[480px] rounded-full bg-cyan-400/10 blur-3xl"></div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 glass border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white">Corporate Innovation Text Miner</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">LDA (Nousiainen et al., 2024) &bull; sLDA (Stein et al., 2026)</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Primary Page Navigation -->
+        <nav class="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-900/90 p-1 rounded-xl border border-slate-300/60 dark:border-slate-800">
+          <button id="navUpload" onclick="navigateTo('pageUpload')" class="nav-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all bg-indigo-600 text-white shadow">
+            1. Upload &amp; Configure
+          </button>
+          <button id="navDashboard" onclick="navigateTo('pageDashboard')" class="nav-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            2. Research Dashboard
+          </button>
+          <button id="navGuide" onclick="navigateTo('pageGuide')" class="nav-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            3. Research Guide
+          </button>
+        </nav>
+
+        <!-- Light / Dark Mode Theme Toggle -->
+        <button id="themeToggle" onclick="toggleTheme()" title="Toggle Light / Dark Mode"
+          class="p-2 rounded-xl bg-slate-200/80 dark:bg-slate-900 border border-slate-300/70 dark:border-slate-800 text-slate-700 dark:text-amber-300 hover:scale-105 active:scale-95 transition-all">
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-7">
+    <!-- ==================== PAGE 1: UPLOAD & CONFIGURE ==================== -->
+    <section id="pageUpload" class="page-view space-y-6 animate-in">
+      <!-- Mode Switcher Bar -->
+      <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Workspace Mode</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Use <strong>Production Research</strong> for your real PhD corpus, or <strong>Demo Sandbox</strong> to test with 9 sample PDFs.</p>
+        </div>
+        <div class="flex items-center gap-1.5 bg-slate-200/80 dark:bg-slate-900 p-1 rounded-xl border border-slate-300/60 dark:border-slate-800">
+          <button id="btnModeProd" onclick="setMode('production')" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition-all bg-indigo-600 text-white shadow">
+            Production Research
+          </button>
+          <button id="btnModeDemo" onclick="setMode('demo')" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            Demo Sandbox (9 Sample PDFs)
+          </button>
+        </div>
+      </div>
+
+      <!-- Demo Banner -->
+      <div id="demoBanner" class="hidden glass rounded-2xl p-4 border-amber-500/40 bg-amber-500/10 flex flex-wrap items-center justify-between gap-4 animate-in">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-wider">Demo Mode</span>
+          <p class="text-sm text-amber-900 dark:text-amber-100">Isolated sandbox using ABB India (1997–2000) &amp; Tata Elxsi (1997–2001) sample PDFs and illustrative R&amp;D template.</p>
+        </div>
+        <button onclick="runPipeline()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition active:scale-95 shrink-0">
+          Launch Demo Analysis
+        </button>
+      </div>
+
+      <!-- Error Alert -->
+      <div id="errorBox" class="hidden glass rounded-2xl p-4 border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-200 text-sm"></div>
+
+      <!-- Configuration Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Data Inputs -->
+        <div id="prodInputsCard" class="lg:col-span-7 glass rounded-2xl p-6 space-y-5 transition-opacity">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Step 1: Annual Reports &amp; Metadata</h2>
+            <span class="text-xs text-emerald-700 dark:text-emerald-400 font-medium bg-emerald-500/15 px-2.5 py-1 rounded-full border border-emerald-500/25">Production Mode</span>
+          </div>
+
+          <!-- Drag & Drop Multi-PDF / Multi-ZIP -->
+          <div id="dropZone" class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center transition-all cursor-pointer hover:border-indigo-500 bg-slate-100/70 dark:bg-slate-900/40">
+            <input id="pdfFilesInput" type="file" multiple accept=".pdf,.zip" class="hidden" />
+            <svg class="w-9 h-9 mx-auto text-indigo-500 dark:text-indigo-400 mb-2" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+            </svg>
+            <p class="text-sm font-medium text-slate-800 dark:text-slate-200">Drag &amp; drop multiple <span class="text-indigo-600 dark:text-indigo-400">.pdf</span> or <span class="text-cyan-600 dark:text-cyan-400">.zip</span> company archives</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Click to browse or drop multiple ZIPs/PDFs at once (e.g. <code>TATA_ELXSI.zip</code>, <code>ABB_INDIA.zip</code>)</p>
+          </div>
+          <div id="selectedFilesList" class="hidden space-y-2 max-h-36 overflow-y-auto pr-1"></div>
+
+          <!-- Or Local Folder Path -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Or Local Folder Path (for 75,000+ PDFs on MANIT PC)</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="pdfDirInput" type="text" placeholder="e.g. D:\PhD_Data\Annual_Reports" class="flex-1 bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+              <button onclick="scanFolder()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition active:scale-95">
+                Scan Folder
+              </button>
+            </div>
+            <p id="scanResult" class="text-xs text-cyan-600 dark:text-cyan-400 mt-1.5 hidden"></p>
+          </div>
+
+          <!-- Reference Textbook & Financial CSV -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800/80">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Reference Textbook (.pdf or .txt)</label>
+              <input id="refFileInput" type="file" accept=".pdf,.txt" class="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-500/15 file:text-indigo-700 dark:file:text-indigo-300 hover:file:bg-indigo-500/25" />
+              <p class="text-[11px] text-slate-500 mt-1">Defaults to built-in baseline if left empty</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Financial / R&amp;D Data (.csv or .xlsx)</label>
+              <input id="finFileInput" type="file" accept=".csv,.xlsx" class="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/15 file:text-cyan-700 dark:file:text-cyan-300 hover:file:bg-cyan-500/25" />
+              <p class="text-[11px] text-slate-500 mt-1">Required for Supervised sLDA &amp; CIN merging</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Model & Execution Settings -->
+        <div class="lg:col-span-5 glass rounded-2xl p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Step 2: Model &amp; Research Settings</h2>
+
+            <div class="p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-3">
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="chkUnsupervised" type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded" />
+                <span class="text-sm font-medium text-slate-800 dark:text-slate-200">Unsupervised LDA (KL Divergence)</span>
+              </label>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Topic Counts K (comma-sep)</label>
+                  <input id="kListInput" type="text" value="15,40" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Primary K</label>
+                  <input id="primaryKInput" type="number" value="40" min="2" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white" />
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-3">
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="chkSupervised" type="checkbox" class="w-4 h-4 accent-cyan-600 rounded" />
+                <span class="text-sm font-medium text-slate-800 dark:text-slate-200">Supervised sLDA (R&amp;D Intensity + PFI)</span>
+              </label>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">sLDA Topics (K)</label>
+                  <input id="sldaKInput" type="number" value="20" min="2" max="150" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Parallel Workers</label>
+                  <input id="workersInput" type="number" value="2" min="1" max="16" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white" />
+                </div>
+              </div>
+            </div>
+
+            <label class="flex items-center gap-2.5 cursor-pointer text-xs text-slate-600 dark:text-slate-300">
+              <input id="chkOcr" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" />
+              <span>Enable OCR fallback for scanned PDFs (requires Tesseract on PATH)</span>
+            </label>
+          </div>
+
+          <button id="runBtn" onclick="runPipeline()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition-all active:scale-[0.98]">
+            Start Analysis &rarr;
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: RESEARCH DASHBOARD ==================== -->
+    <section id="pageDashboard" class="page-view hidden space-y-6 animate-in">
+      <!-- Empty State -->
+      <div id="dashboardEmpty" class="glass rounded-2xl p-12 text-center space-y-4">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-indigo-500 dark:text-indigo-400">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h2v8H3v-8zm6-4h2v12H9V9zm6-6h2v18h-2V3zm6 10h2v8h-2v-8z"/>
+          </svg>
+        </div>
+        <h3 class="text-lg font-semibold text-slate-900 dark:text-white">No Analysis Results Yet</h3>
+        <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">Upload your annual reports on the <strong>Upload &amp; Configure</strong> page or run the Demo Sandbox to view interactive analytics and export distributions.</p>
+        <div class="flex justify-center gap-3 pt-2">
+          <button onclick="navigateTo('pageUpload')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition active:scale-95">Go to Upload &amp; Configure</button>
+        </div>
+      </div>
+
+      <!-- Populated Dashboard -->
+      <div id="resultsSection" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Research Analytics &amp; Exports</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Interactive firm-year innovation scores, topic distributions, and model benchmarks</p>
+          </div>
+          <button onclick="navigateTo('pageUpload')" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white transition active:scale-95">
+            + New Analysis
+          </button>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div class="glass rounded-2xl p-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Documents Processed</p>
+            <p id="kpiDocs" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">0</p>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Unique Companies</p>
+            <p id="kpiCompanies" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">0</p>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Pruned Vocabulary</p>
+            <p id="kpiVocab" class="text-2xl font-bold text-cyan-600 dark:text-cyan-400 mt-1">0</p>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Primary K / Best Topic</p>
+            <p id="kpiK" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">-</p>
+          </div>
+          <div class="glass rounded-2xl p-4 col-span-2 sm:col-span-1">
+            <p class="text-xs text-slate-500 dark:text-slate-400">sLDA Test Rank MAE</p>
+            <p id="kpiMae" class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">N/A</p>
+          </div>
+        </div>
+
+        <!-- Direct Downloads Bar -->
+        <div class="glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Export Research Datasets &amp; Distributions</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Direct downloads: Panel scores, full Document-Topic Distribution (&gamma;), and Topic-Word (&beta;) matrices</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a id="dlPanelCsv" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer">Panel CSV</a>
+            <a id="dlPanelXlsx" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">Full Excel (.xlsx)</a>
+            <a id="dlDocDistCsv" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition cursor-pointer">Topic Distribution (&gamma;) CSV</a>
+            <a id="dlTopicWordCsv" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold transition cursor-pointer">Topic-Word (&beta;) CSV</a>
+            <a id="dlBundleZip" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition cursor-pointer">Download All (.zip)</a>
+          </div>
+        </div>
+
+        <!-- Sub-navigation Tabs -->
+        <div id="dashboardSubNav" class="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+          <button onclick="switchTab('tabCharts', this)" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">Interactive Analytics</button>
+          <button onclick="switchTab('tabPanel', this)" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Firm-Year Panel Table</button>
+          <button onclick="switchTab('tabDist', this)" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Document-Topic Distribution (&gamma;)</button>
+          <button onclick="switchTab('tabTopics', this)" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Topics, PFI &amp; Benchmarks</button>
+        </div>
+
+        <!-- Tab 1: Charts -->
+        <div id="tabCharts" class="tab-pane grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="glass rounded-2xl p-5">
+            <h4 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Innovation Score Trajectory Over Time</h4>
+            <div id="chartTrajectory" class="w-full h-80"></div>
+          </div>
+          <div class="glass rounded-2xl p-5">
+            <h4 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">KL-Divergence Distribution Across Reports</h4>
+            <div id="chartKlDist" class="w-full h-80"></div>
+          </div>
+          <div class="glass rounded-2xl p-5 lg:col-span-2">
+            <h4 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Document-Topic Distribution Heatmap (&gamma; vs. Reference Textbook)</h4>
+            <div id="chartHeatmap" class="w-full h-[420px]"></div>
+          </div>
+          <div id="pfiCard" class="hidden glass rounded-2xl p-5">
+            <h4 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Supervised sLDA — Permutation Feature Importance (PFI)</h4>
+            <div id="chartPfi" class="w-full h-80"></div>
+          </div>
+          <div id="corrCard" class="hidden glass rounded-2xl p-5">
+            <h4 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Cross-K Robustness Correlation Matrix</h4>
+            <div id="chartCorr" class="w-full h-80"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Panel Table -->
+        <div id="tabPanel" class="tab-pane hidden glass rounded-2xl p-5 overflow-x-auto">
+          <table id="panelTable" class="w-full text-left text-xs text-slate-700 dark:text-slate-300"></table>
+        </div>
+
+        <!-- Tab 3: Document-Topic Distribution Table -->
+        <div id="tabDist" class="tab-pane hidden glass rounded-2xl p-5 overflow-x-auto">
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Showing up to first 100 rows (including <code>Reference_Innovation_Text</code> baseline). Use <strong>Topic Distribution (&gamma;) CSV</strong> above for the complete matrix.</p>
+          <table id="distTable" class="w-full text-left text-xs text-slate-700 dark:text-slate-300"></table>
+        </div>
+
+        <!-- Tab 4: Topics & Benchmarks -->
+        <div id="tabTopics" class="tab-pane hidden space-y-6">
+          <div class="glass rounded-2xl p-5 overflow-x-auto">
+            <h4 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">Unsupervised LDA Topics (Ranked by Lowest KL Divergence to Reference)</h4>
+            <table id="topicsTable" class="w-full text-left text-xs text-slate-700 dark:text-slate-300"></table>
+          </div>
+          <div id="sldaBenchCard" class="hidden glass rounded-2xl p-5 space-y-4">
+            <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Supervised sLDA — MAE Evaluation &amp; Benchmarks</h4>
+            <pre id="sldaMetricsJson" class="text-xs bg-slate-100 dark:bg-slate-900 p-4 rounded-xl text-indigo-700 dark:text-cyan-300 overflow-x-auto"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: RESEARCH GUIDE ==================== -->
+    <section id="pageGuide" class="page-view hidden space-y-6 animate-in">
+      <div class="glass rounded-2xl p-6 space-y-4">
+        <h2 class="text-lg font-bold text-slate-900 dark:text-white">PhD Research Methodology &amp; Data Guide</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-300">This studio implements both text-based corporate innovation measurement frameworks for annual report corpora:</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2">
+            <h3 class="text-sm font-semibold text-indigo-600 dark:text-indigo-300">1. Unsupervised LDA (Nousiainen et al., 2024)</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-400">Computes both the <strong>Topic Distribution KL Divergence</strong> (comparing each annual report's full topic vector &gamma; against the reference textbook) and the <strong>Topic Weight</strong> score (loading on the single lowest-KL topic). Raw KL divergence is inverted and z-scored so higher values indicate stronger innovativeness.</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2">
+            <h3 class="text-sm font-semibold text-cyan-600 dark:text-cyan-300">2. Supervised sLDA (Stein et al., 2026)</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-400">Uses a 3-way firm-grouped Train / Validation / Test split trained on firm-level <strong>R&amp;D Intensity</strong> (R&amp;D Expenses / Total Sales) to predict out-of-sample perceived innovativeness even for firms that do not report R&amp;D, with Permutation Feature Importance (PFI).</p>
+          </div>
+        </div>
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white pt-2">File Naming &amp; Batch Tips (75,000 PDFs)</h3>
+        <ul class="list-disc list-inside text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+          <li>Name PDFs as <code>company_name_YYYY.pdf</code> or place them inside company folders (e.g. <code>TATA_ELXSI/tata_elxsi_2001.pdf</code>). Including the 21-character Indian <strong>CIN</strong> in the filename or financial CSV enables exact merging.</li>
+          <li>For 75,000+ PDFs overnight, use <code>run_cli.py</code>—it saves incremental checkpoints so interrupted runs resume automatically.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/80 dark:border-slate-800/80 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+    Made with <span class="text-rose-500" aria-label="heart">&#10084;&#65039;</span> by
+    <a href="https://yogeshamrute.com" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">yogeshamrute.com</a>
+  </footer>
+
+  <!-- ==================== BLOCKING CIRCULAR LOADING MODAL ==================== -->
+  <div id="loadingModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 dark:bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-6">
+    <div class="glass rounded-3xl max-w-md w-full p-8 text-center space-y-6 border border-indigo-500/30 shadow-2xl">
+      <div class="relative w-36 h-36 mx-auto rounded-full pulse-ring flex items-center justify-center">
+        <svg class="w-36 h-36 -rotate-90" viewBox="0 0 120 120">
+          <defs>
+            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#6366f1"/>
+              <stop offset="50%" stop-color="#22d3ee"/>
+              <stop offset="100%" stop-color="#10b981"/>
+            </linearGradient>
+          </defs>
+          <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="8"/>
+          <circle id="modalProgressRing" cx="60" cy="60" r="52" fill="none" stroke="url(#ringGrad)" stroke-width="8" stroke-linecap="round"
+                  stroke-dasharray="326.73" stroke-dashoffset="326.73" class="transition-all duration-300"/>
+        </svg>
+        <div class="absolute inset-0 flex flex-col items-center justify-center">
+          <span id="modalPct" class="text-2xl font-bold font-mono text-slate-900 dark:text-white">0%</span>
+          <span id="modalElapsed" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">00:00</span>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Processing Research Corpus — Please Wait</h3>
+        <p id="modalStageMsg" class="text-xs font-medium text-indigo-600 dark:text-cyan-300">Initializing pipeline...</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed pt-1">
+          Your annual reports are currently being extracted, preprocessed, and modeled.
+          <strong class="text-slate-900 dark:text-slate-200">Please do not close, refresh, or interact with this window</strong> until processing is complete.
+        </p>
+      </div>
+
+      <div class="bg-slate-100/90 dark:bg-slate-900/80 rounded-2xl p-4 text-left space-y-2 border border-slate-200 dark:border-slate-800 text-xs">
+        <div id="stExtract" class="flex items-center gap-2.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-600"></span>1. Extracting &amp; checkpointing PDFs</div>
+        <div id="stPrep" class="flex items-center gap-2.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-600"></span>2. Preprocessing &amp; vocabulary pruning</div>
+        <div id="stLda" class="flex items-center gap-2.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-600"></span>3. Training Unsupervised LDA &amp; KL Divergence</div>
+        <div id="stSlda" class="flex items-center gap-2.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-600"></span>4. Training Supervised sLDA &amp; PFI (if enabled)</div>
+        <div id="stExport" class="flex items-center gap-2.5 text-slate-500"><span class="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-600"></span>5. Exporting Panel &amp; Distributions</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

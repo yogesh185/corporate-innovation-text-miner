@@ -2,7 +2,7 @@
 
 Usage:
     python setup.py            # Creates .venv and installs all dependencies
-    python setup.py --launch   # Sets up (if needed) and launches the web app
+    python setup.py --launch   # Sets up (if needed) and launches the web dashboard
 """
 
 from __future__ import annotations
@@ -11,6 +11,9 @@ import argparse
 import os
 import subprocess
 import sys
+import threading
+import time
+import webbrowser
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -24,12 +27,6 @@ def venv_python() -> Path:
     return VENV_DIR / "bin" / "python"
 
 
-def venv_streamlit() -> Path:
-    if os.name == "nt":
-        return VENV_DIR / "Scripts" / "streamlit.exe"
-    return VENV_DIR / "bin" / "streamlit"
-
-
 def run(cmd: list[str]) -> None:
     print(f"> {' '.join(str(c) for c in cmd)}")
     subprocess.check_call(cmd, cwd=str(BASE_DIR))
@@ -37,7 +34,7 @@ def run(cmd: list[str]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Setup Corporate Innovation Text Miner")
-    parser.add_argument("--launch", action="store_true", help="Launch the Streamlit web app after setup")
+    parser.add_argument("--launch", action="store_true", help="Launch the web dashboard after setup")
     args = parser.parse_args()
 
     if sys.version_info < (3, 10):
@@ -56,15 +53,19 @@ def main() -> None:
     run([str(py), "-m", "pip", "install", "-r", str(REQ_FILE)])
 
     print("\nSetup complete!")
-    print("To start the web app anytime:")
+    print("To start the web dashboard anytime:")
     if os.name == "nt":
-        print("  Double-click run_app.bat   OR   run: .venv\\Scripts\\streamlit.exe run app.py")
+        print("  Double-click run_app.bat   OR   run: .venv\\Scripts\\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8000")
     else:
-        print("  Run: .venv/bin/streamlit run app.py")
+        print("  Run: .venv/bin/python -m uvicorn server:app --host 127.0.0.1 --port 8000")
 
     if args.launch:
-        st_bin = venv_streamlit()
-        run([str(st_bin), "run", str(BASE_DIR / "app.py")])
+        def open_browser() -> None:
+            time.sleep(1.5)
+            webbrowser.open("http://127.0.0.1:8000")
+
+        threading.Thread(target=open_browser, daemon=True).start()
+        run([str(py), "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", "8000"])
 
 
 if __name__ == "__main__":
